@@ -175,7 +175,27 @@ export interface Recurring {
   next: string;
 }
 
+/** Нақша / мақсади рӯз: сана, вақти аниқ (ихтиёрӣ), маблағ (ихтиёрӣ) ва огоҳинома. */
+export interface Plan {
+  id: number;
+  title: string;
+  /** Сана (YYYY-MM-DD). */
+  date: string;
+  /** Вақти аниқ (HH:MM): бе он огоҳинома нест. */
+  time?: string;
+  /** Маблағи мақсад (масалан барои иҷора). */
+  amount?: number;
+  done?: boolean;
+  doneAt?: string;
+  /** Чанд дақиқа пеш огоҳӣ диҳад: -1 — бе огоҳинома; пешфарз 0 (дар худи вақт). */
+  remind?: number;
+  note?: string;
+  /** Такрор: баъд аз иҷро нақшаи навбатӣ худкор месозад. */
+  repeat?: 'day' | 'week' | 'month';
+}
+
 export interface State {
+  plans?: Plan[];
   mode?: AppMode;
   /** Ҳисоби асосӣ: боқимондаи даромад (баъди ҷудо кардани фоизҳо) ба ин ҷо меравад. */
   mainAccount?: AccountId;

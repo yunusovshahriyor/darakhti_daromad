@@ -111,6 +111,27 @@ public class OverlayPlugin extends Plugin {
         call.resolve(value(OverlayService.running && prefs().getBoolean("appname", false)));
     }
 
+    // ---------- Огоҳиномаҳои нақшаҳо ----------
+    @PluginMethod
+    public void setPlans(PluginCall call) {
+        try {
+            com.getcapacitor.JSArray items = call.getArray("items");
+            PlanAlarms.apply(getContext(), items == null ? new org.json.JSONArray() : items);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e));
+        }
+    }
+
+    @PluginMethod
+    public void requestNotifications(PluginCall call) {
+        Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && getActivity() != null) {
+            ActivityCompat.requestPermissions(getActivity(), new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1001);
+        }
+        call.resolve();
+    }
+
     /** Амали охирини тугмаи шино (як маротиба): саҳифа онро ҳангоми кушодан ё баргашт мепурсад. */
     @PluginMethod
     public void takePending(PluginCall call) {

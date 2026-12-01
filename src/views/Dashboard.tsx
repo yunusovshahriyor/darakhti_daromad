@@ -9,7 +9,7 @@ import { BackIcon, ChevronDownIcon, ChevronIcon, EyeIcon, EyeOffIcon, FilterIcon
 import PeriodSheet from '../components/PeriodSheet';
 import {
   ACCOUNTS, ACCOUNT_ORDER, CARD_COLORS, PERIOD_LABELS, balancesOf, fmt, forecast,
-  hiddenAccounts, inPeriod, monthlyIncome, periodAt, periodLabel, spent,
+  hiddenAccounts, inPeriod, monthlyIncome, periodAt, periodLabel, spent, today,
 } from '../model';
 import type { PeriodKind } from '../model';
 import type { AccountId } from '../types';
@@ -38,9 +38,10 @@ function readPeriod(): { kind: PeriodKind; offset: number } {
   } catch { /* ignore */ }
   return { kind: 'month', offset: 0 };
 }
-export default function Dashboard({ state, setState, hidden, onToggleHidden, onNavigate, onScan, onOpenAccount, onToast }: Props & Privacy & {
+export default function Dashboard({ state, setState, hidden, onToggleHidden, onNavigate, onPlans, onScan, onOpenAccount, onToast }: Props & Privacy & {
   onToast: (m: string) => void;
   onNavigate: (t: Tab, filter?: HistoryFilter) => void;
+  onPlans: () => void;
   onScan: () => void;
   onOpenAccount: (id: AccountId) => void;
 }) {
@@ -117,6 +118,25 @@ export default function Dashboard({ state, setState, hidden, onToggleHidden, onN
       </header>
 
       <RecurringDue state={state} setState={setState} onToast={onToast} />
+
+      {(() => {
+        const open = (state.plans ?? []).filter(p => !p.done);
+        const t0 = today();
+        const late = open.filter(p => p.date < t0).length;
+        const todays = open.filter(p => p.date === t0).sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'));
+        const sum = todays.reduce((s, p) => s + (p.amount ?? 0), 0);
+        const next = todays[0];
+        return (
+          <button className="plan-card" onClick={onPlans}>
+            <span className="pc-ic">🗓</span>
+            <span className="pc-t">
+              <b>{todays.length > 0 ? `Имрӯз: ${todays.length} кор${sum > 0 ? ` · ${fmt(sum)} смн` : ''}` : open.length > 0 ? 'Имрӯз корҳо нест' : 'Нақшаи рӯз'}</b>
+              <small>{next ? `${next.time ? `⏰ ${next.time} · ` : ''}${next.title}` : open.length > 0 ? `${open.length} кор дар интизор` : 'Корҳо ва мақсадҳоро илова кунед'}{late > 0 ? ` · ⚠️ ${late} иҷро нашуда` : ''}</small>
+            </span>
+            <ChevronIcon />
+          </button>
+        );
+      })()}
 
       <div className="period-nav">
         <button className="pn-btn" onClick={() => setOffset(o => o - 1)} aria-label="Давраи пештара">

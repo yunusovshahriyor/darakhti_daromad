@@ -1,6 +1,8 @@
 import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react';
 import AddSheet from './components/AddSheet';
 import Sheet from './components/Sheet';
+import Plans from './views/Plans';
+import { usePlanReminders } from './plans';
 import VoiceOverlay from './components/VoiceOverlay';
 import { voiceSupported } from './voice';
 import type { VoiceResult } from './voiceParse';
@@ -48,7 +50,7 @@ const RIGHT: { id: Tab; label: string; icon: ReactNode }[] = [
 ];
 
 const TITLES: Record<Tab, string> = { home: 'Асосӣ', accounts: 'Ҳисобҳо', history: 'Таърих', profile: 'Профил' };
-const SUB_TITLES: Record<Sub, string> = { dreams: 'Орзуҳо', debts: 'Қарзҳо', settings: 'Танзимот' };
+const SUB_TITLES: Record<Sub, string> = { dreams: 'Орзуҳо', debts: 'Қарзҳо', plans: 'Нақшаҳо', settings: 'Танзимот' };
 /** Огоҳии баромад: 3 сония намоиш дода мешавад; дар ҳамин вақт бозгашти дуюм барномаро мепӯшад. */
 const EXIT_MSG = 'Барои баромадан боз тугмаи «Назад»-ро пахш кунед';
 const HIDE_KEY = 'darakhti:hide';
@@ -56,7 +58,7 @@ const NAV_KEY = 'darakhti:nav';
 const FILTER_KEY = 'darakhti:hfilter';
 
 const TAB_IDS: Tab[] = ['home', 'accounts', 'history', 'profile'];
-const SUB_IDS: Sub[] = ['dreams', 'debts', 'settings'];
+const SUB_IDS: Sub[] = ['dreams', 'debts', 'plans', 'settings'];
 const FILTER_IDS: HistoryFilter[] = ['all', 'income', 'expense', 'transfer'];
 
 interface Nav {
@@ -186,6 +188,7 @@ export default function App() {
         const { value } = await o.takePending();
         if (value === 'voice') setVoiceOpen(true);
         else if (value === 'expense' || value === 'income') { setAddKind(value); setAdding(true); }
+        else if (value === 'plans') { setAcct(null); setSub('plans'); }
       } catch { /* ignore */ }
     };
     void take();
@@ -288,6 +291,7 @@ export default function App() {
   }, []);
 
   // Ҳавасмандии орзуҳо: марҳилаҳои 25/50/75/100% ва ҷашни харид
+  usePlanReminders(state, setToast);
   useDreamMilestones(state, setToast, (title, text) => setCelebration({ title, text }));
 
   // Огоҳӣ ҳангоми расидан ба мақсад
@@ -456,10 +460,11 @@ export default function App() {
     }
     if (sub === 'dreams') return <Dreams {...props} onToast={setToast} />;
     if (sub === 'debts') return <Debts {...props} onToast={setToast} />;
+    if (sub === 'plans') return <Plans {...props} onToast={setToast} />;
     if (sub === 'settings') return <SettingsView {...props} onToast={setToast} onIntro={() => setIntro(true)} page={setPageName} setPage={setSetPageName} />;
     if (tab === 'home') {
       return (
-        <Dashboard {...props} {...privacy} onToast={setToast} onNavigate={go} onScan={() => setScanOpen(true)}
+        <Dashboard {...props} {...privacy} onToast={setToast} onNavigate={go} onPlans={() => { setAcct(null); setSub('plans'); }} onScan={() => setScanOpen(true)}
           onOpenAccount={openAccount} />
       );
     }

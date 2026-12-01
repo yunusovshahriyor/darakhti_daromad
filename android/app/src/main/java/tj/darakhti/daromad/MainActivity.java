@@ -9,6 +9,13 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(OverlayPlugin.class);
         super.onCreate(savedInstanceState);
+        // Оғози сард аз огоҳинома: саҳифа худаш `takePending`-ро мепурсад
+        Intent first = getIntent();
+        String route = first == null ? null : first.getStringExtra("route");
+        if (route != null && !route.isEmpty()) {
+            first.removeExtra("route");
+            OverlayPlugin.pending = route;
+        }
     }
 
     /** Тугмаи шино («+») барномаро бо `route` мекушояд: «expense» | «income» | «voice». */

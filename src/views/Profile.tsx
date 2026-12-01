@@ -154,6 +154,11 @@ export default function Profile({ state, open, onIntro, canInstall, install, sta
 
       <h3 className="group-title"><span>Бахшҳо</span></h3>
       <div className="cells">
+        <button className="cell tap link" onClick={() => open('plans')}>
+          <div className="ic">🗓</div>
+          <div className="grow"><b>Нақшаҳо</b><small>{(state.plans ?? []).filter(p => !p.done).length} кор дар интизор</small></div>
+          <ChevronIcon />
+        </button>
         <button className="cell tap link" onClick={() => open('dreams')}>
           <div className="ic">✨</div>
           <div className="grow"><b>Орзуҳо</b><small>{state.dreams.length} орзу</small></div>

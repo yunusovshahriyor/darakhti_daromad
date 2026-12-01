@@ -2058,3 +2058,24 @@ button.tp-root.on { opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, var(--p
 .ql-mic:active { transform: scale(.94); }
 .quick-line.home .ql-mic { background: var(--bg); box-shadow: 4px 4px 9px var(--nm-lo), -3px -3px 8px var(--nm-hi); }
 .ql-prev .ql-warn { color: var(--danger); }
+
+/* ===== Нақшаҳо (корҳои рӯзона) ===== */
+.plan-list { display: grid; gap: 8px; margin-bottom: 8px; }
+.plan-item { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; }
+.plan-item.late { border-color: color-mix(in srgb, var(--danger) 50%, var(--border)); }
+.plan-item.done .plan-main b { text-decoration: line-through; color: var(--muted); }
+.plan-check { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--primary); background: transparent; color: #fff; font-weight: 800; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.plan-item.done .plan-check { background: var(--primary); }
+.plan-main { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: var(--text); display: grid; gap: 2px; cursor: pointer; }
+.plan-main b { font-weight: 700; overflow-wrap: anywhere; }
+.plan-main small { color: var(--muted); font-size: .78rem; }
+.plan-amt { flex: none; color: var(--primary); font-size: .9rem; }
+.plan-days, .plan-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.plan-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.plan-clear { background: none; border: 0; color: var(--muted); font: inherit; font-size: .8rem; text-decoration: underline; margin: -4px 0 8px; cursor: pointer; }
+.plan-done-toggle { background: none; border: 0; color: var(--muted); font: inherit; font-weight: 700; padding: 10px 2px; cursor: pointer; }
+.plan-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin: 12px 0; cursor: pointer; }
+.plan-card .pc-ic { font-size: 1.5rem; }
+.plan-card .pc-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.plan-card small { color: var(--muted); font-size: .8rem; }
+.plan-list > div { border-radius: 16px; overflow: hidden; }
