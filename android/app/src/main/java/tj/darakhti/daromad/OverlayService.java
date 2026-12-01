@@ -213,7 +213,7 @@ public class OverlayService extends Service {
             sb.append("\nЗаказҳо: ").append(String.valueOf(orders));
             sb.setSpan(new android.text.style.RelativeSizeSpan(0.68f), m + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             sb.setSpan(new android.text.style.ForegroundColorSpan(0xCCFFFFFF), m + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            if (goals.length() > 0) appendGoals(sb, goals, amt);
+            appendGoals(sb, goals, amt);
             label.setText(sb);
         }
         if (label.getVisibility() != View.VISIBLE) label.setVisibility(View.VISIBLE);
@@ -232,7 +232,7 @@ public class OverlayService extends Service {
     private void appendGoals(android.text.SpannableStringBuilder sb, org.json.JSONArray goals, String earned) {
         String unit = prefs.getString("goals_unit", "");
         int h = sb.length();
-        sb.append(goalsOpen ? "\n▾ Мақсадҳо" : "\n▸ Мақсадҳо: " + goals.length());
+        sb.append(goalsOpen ? "\n▾ Мақсадҳо" : "\n▸ Мақсадҳо: " + (goals.length() + 1));
         sb.setSpan(new android.text.style.RelativeSizeSpan(0.68f), h + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFD600), h + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (!goalsOpen) return;
@@ -258,6 +258,12 @@ public class OverlayService extends Service {
                 sb.setSpan(new android.text.style.ForegroundColorSpan(tomorrow ? 0xAAFFFFFF : 0xFFFFFFFF), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             } catch (Exception ignored) { /* сатри хоро */ }
         }
+        // «Для будущего»: 10% аз даромади умумии имрӯза, ҳамеша дар поёни рӯйхат
+        double futureRub = numberOf(earned) * 0.10;
+        int fa = sb.length();
+        sb.append(String.format(java.util.Locale.US, "\nДля будущего 10%% · %,.2f ₽", futureRub).replace(',', '\u00a0').replace('.', ','));
+        sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), fa + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF7BE0A8), fa + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         // Агар асъор рубл бошад, боқимондаро аз даромади имрӯза мебарем
         if (sumToday > 0 && "₽".equals(unit)) {
             double left = sumToday - numberOf(earned);
