@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { overlayApi } from './native';
+import { activeCode, defOf } from './currency';
 import { fmt, today } from './model';
 import type { Plan, State } from './types';
 
@@ -90,6 +91,21 @@ export function usePlanReminders(state: State, onToast: (m: string) => void) {
     const t = setTimeout(() => { void api.setPlans({ items: nativeItems(plans ?? []) }).catch(() => undefined); }, 400);
     return () => clearTimeout(t);
   }, [plans]);
+
+  // Мақсадҳои пулӣ (то пагоҳ) — барои блоки маблағи «Яндекс Про»: пахш кардани маблағ рӯйхатро мекушояд
+  useEffect(() => {
+    const api = overlayApi();
+    if (!api) return;
+    const t0 = today();
+    const t1 = addDaysIso(t0, 1);
+    const items = (plans ?? [])
+      .filter(p => !p.done && (p.amount ?? 0) > 0 && p.date <= t1)
+      .sort(byPlan)
+      .slice(0, 12)
+      .map(p => ({ title: p.title, amount: p.amount ?? 0, text: fmt(p.amount ?? 0), date: p.date, tomorrow: p.date === t1, late: p.date < t0 }));
+    const t = setTimeout(() => { void api.setGoals({ unit: defOf(activeCode()).label, items }).catch(() => undefined); }, 400);
+    return () => clearTimeout(t);
+  }, [plans, state.currency]);
 
   useEffect(() => {
     if (overlayApi()) return;

@@ -54,6 +54,8 @@ public class OverlayService extends Service {
     /** Блоки маблағи «Яндекс Про» (ҷои собит, бе кашидан): маблағ, сомонӣ, шумораи заказҳо. */
     private TextView label;
     private WindowManager.LayoutParams labelLp;
+    /** Рӯйхати мақсадҳои пулии нақшаҳо: бо пахши маблағ кушода мешавад. */
+    private boolean goalsOpen = false;
     private boolean onRight = true;
     private String currentPkg = "";
     private long lastEventTime = 0;
@@ -121,7 +123,8 @@ public class OverlayService extends Service {
         t.setTextSize(18);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setGravity(Gravity.END);
-        t.setMaxLines(3);
+        t.setMaxLines(30);
+        t.setMaxWidth((int) (0.62f * getResources().getDisplayMetrics().widthPixels));
         t.setIncludeFontPadding(false);
         t.setLineSpacing(0f, 1.1f);
         t.setPadding(dp(12), dp(8), dp(12), dp(8));
@@ -134,8 +137,9 @@ public class OverlayService extends Service {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
         labelLp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT);
+        t.setOnClickListener(v -> { goalsOpen = !goalsOpen; lastShown = ""; updateLabel(); });
         labelLp.gravity = Gravity.TOP | Gravity.END;
         labelLp.x = (int) (0.03f * dm.widthPixels);
         labelLp.y = (int) (0.095f * dm.heightPixels);
@@ -194,7 +198,8 @@ public class OverlayService extends Service {
         String amt = today && !prefs.getString("yp_amount", "").isEmpty() ? prefs.getString("yp_amount", "") : "0 ₽"; // рӯзи нав — аз сифр
         String tjs = toSomoni(amt);
         int orders = todayKey().equals(prefs.getString("yp_orders_date", "")) ? prefs.getInt("yp_orders", 0) : 0;
-        String full = amt + (tjs.isEmpty() ? "" : "\n" + tjs) + "\nЗаказҳо: " + orders;
+        org.json.JSONArray goals = readGoals();
+        String full = amt + "|" + tjs + "|" + orders + "|" + goalsOpen + "|" + goals.toString() + "|" + amt;
         if (!full.equals(lastShown)) {
             lastShown = full;
             android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(amt);
@@ -208,9 +213,59 @@ public class OverlayService extends Service {
             sb.append("\nЗаказҳо: ").append(String.valueOf(orders));
             sb.setSpan(new android.text.style.RelativeSizeSpan(0.68f), m + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             sb.setSpan(new android.text.style.ForegroundColorSpan(0xCCFFFFFF), m + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (goals.length() > 0) appendGoals(sb, goals, amt);
             label.setText(sb);
         }
         if (label.getVisibility() != View.VISIBLE) label.setVisibility(View.VISIBLE);
+    }
+
+
+    private org.json.JSONArray readGoals() {
+        try { return new org.json.JSONArray(prefs.getString("goals", "[]")); } catch (Exception e) { return new org.json.JSONArray(); }
+    }
+
+    private static double numberOf(String t) {
+        try { return Double.parseDouble(t.replaceAll("[^0-9,.-]", "").replace(',', '.')); } catch (Exception e) { return 0; }
+    }
+
+    /** Мақсадҳои пулӣ (аз «Нақшаҳо»): ҷамъ, боқимонда нисбат ба даромади имрӯза. Пахши маблағ — кушодан/пӯшидан. */
+    private void appendGoals(android.text.SpannableStringBuilder sb, org.json.JSONArray goals, String earned) {
+        String unit = prefs.getString("goals_unit", "");
+        int h = sb.length();
+        sb.append(goalsOpen ? "\n▾ Мақсадҳо" : "\n▸ Мақсадҳо: " + goals.length());
+        sb.setSpan(new android.text.style.RelativeSizeSpan(0.68f), h + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFD600), h + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (!goalsOpen) return;
+        double sumToday = 0;
+        boolean tomorrowHead = false;
+        for (int i = 0; i < goals.length(); i++) {
+            try {
+                org.json.JSONObject g = goals.getJSONObject(i);
+                String day = g.optString("date");
+                boolean tomorrow = day.compareTo(todayKey()) > 0;
+                boolean late = day.compareTo(todayKey()) < 0;
+                if (tomorrow && !tomorrowHead) {
+                    tomorrowHead = true;
+                    int a = sb.length();
+                    sb.append("\nПагоҳ");
+                    sb.setSpan(new android.text.style.RelativeSizeSpan(0.64f), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    sb.setSpan(new android.text.style.ForegroundColorSpan(0x99FFFFFF), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+                if (!tomorrow) sumToday += g.optDouble("amount", 0);
+                int a = sb.length();
+                sb.append("\n").append(late ? "⚠ " : "").append(g.optString("title")).append(" · ").append(g.optString("text")).append(unit.isEmpty() ? "" : " " + unit);
+                sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new android.text.style.ForegroundColorSpan(tomorrow ? 0xAAFFFFFF : 0xFFFFFFFF), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } catch (Exception ignored) { /* сатри хоро */ }
+        }
+        // Агар асъор рубл бошад, боқимондаро аз даромади имрӯза мебарем
+        if (sumToday > 0 && "₽".equals(unit)) {
+            double left = sumToday - numberOf(earned);
+            int a = sb.length();
+            sb.append(left > 0 ? String.format(java.util.Locale.US, "\nБоқӣ: %,.0f ₽ аз %,.0f ₽", left, sumToday).replace(',', '\u00a0') : "\nМақсади имрӯза расид ✓");
+            sb.setSpan(new android.text.style.RelativeSizeSpan(0.75f), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new android.text.style.ForegroundColorSpan(left > 0 ? 0xFFC9D6FF : 0xFF7BE0A8), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
     }
 
     // ---------- Қурби рубл → сомонӣ (барои маблағи «Яндекс Про») ----------

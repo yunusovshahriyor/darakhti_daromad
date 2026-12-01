@@ -124,6 +124,13 @@ public class OverlayPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setGoals(PluginCall call) {
+        com.getcapacitor.JSArray items = call.getArray("items");
+        prefs().edit().putString("goals", items == null ? "[]" : items.toString()).putString("goals_unit", call.getString("unit", "")).apply();
+        call.resolve();
+    }
+
+    @PluginMethod
     public void requestNotifications(PluginCall call) {
         Context ctx = getContext();
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && getActivity() != null) {
