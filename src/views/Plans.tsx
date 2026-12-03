@@ -24,7 +24,8 @@ export default function Plans({ state, setState, onToast }: Props & { onToast: (
       const g = groups[groups.length - 1];
       if (g && g.date === p.date) g.items.push(p); else groups.push({ date: p.date, items: [p] });
     }
-    const done = plans.filter(p => p.done).sort((a, b) => (b.doneAt ?? b.date).localeCompare(a.doneAt ?? a.date)).slice(0, 30);
+    const done = plans.filter(p => p.done).sort((a, b) => (b.doneAt ?? b.date).localeCompare(a.doneAt ?? a.date))
+      .filter((p, i, arr) => arr.findIndex(q => q.title === p.title && q.date === p.date && q.amount === p.amount) === i).slice(0, 30);
     return { overdue, groups, done };
   }, [plans, t]);
 

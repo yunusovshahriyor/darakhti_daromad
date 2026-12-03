@@ -259,7 +259,8 @@ public class OverlayService extends Service {
                 goalList.add(x);
             } catch (Exception ignored) { /* сатри хоро */ }
         }
-        java.util.Collections.sort(goalList, (a, b) -> Double.compare(a.amount, b.amount));
+        // Аввал имрӯза (аз хурд ба калон), баъд пагоҳ (аз хурд ба калон)
+        java.util.Collections.sort(goalList, (a, b) -> a.tomorrow != b.tomorrow ? (a.tomorrow ? 1 : -1) : Double.compare(a.amount, b.amount));
         gEarned = numberOf(earned);
         gFuture = gEarned * 0.10;
         double avail = gEarned * 0.90;

@@ -101,6 +101,8 @@ export function usePlanReminders(state: State, onToast: (m: string) => void) {
     const items = (plans ?? [])
       .filter(p => (p.amount ?? 0) > 0 && ((!p.done && p.date <= t1) || (p.done && p.doneAt === t0)))
       .sort((a, b) => (a.amount ?? 0) - (b.amount ?? 0))
+      // Нусхаҳои такрорӣ (як ном + маблағ + ҳолат) як маротиба нишон дода мешаванд
+      .filter((p, i, arr) => arr.findIndex(q => q.title === p.title && q.amount === p.amount && !!q.done === !!p.done && (q.done || q.date === p.date)) === i)
       .slice(0, 16)
       .map(p => ({ id: p.id, title: p.title, amount: p.amount ?? 0, text: fmt(p.amount ?? 0), date: p.done ? t0 : p.date, done: !!p.done }));
     const t = setTimeout(() => { void api.setGoals({ unit: defOf(activeCode()).label, items }).catch(() => undefined); }, 400);
@@ -143,7 +145,7 @@ export function markDone(list: Plan[], id: number, done = true): Plan[] {
   const mark = list.map(x => (x.id === id ? (done ? { ...x, done: true, doneAt: today() } : { ...x, done: false, doneAt: undefined }) : x));
   if (done && p.repeat) {
     const nd = nextDate(p.date, p.repeat);
-    if (!list.some(x => x.title === p.title && x.date === nd && !x.done)) {
+    if (!list.some(x => x.title === p.title && x.date === nd)) {
       const { done: _d, doneAt: _a, id: _i, ...rest } = p;
       return [...mark, { ...rest, id: uid(), date: nd }];
     }
