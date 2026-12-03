@@ -64,6 +64,7 @@ public class ScreenReaderService extends AccessibilityService {
             worked += now - since; // ҳисоб кардани фосилаи кор
         }
         e.putString("wk_state", want).putLong("wk_worked", worked).putLong("wk_since", now).apply();
+        WorkAlarms.schedule(this);
     }
 
     private static class Item {

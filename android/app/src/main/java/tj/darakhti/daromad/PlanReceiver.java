@@ -18,6 +18,7 @@ public class PlanReceiver extends BroadcastReceiver {
         if (intent == null) return;
         if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
             PlanAlarms.restore(ctx);
+            WorkAlarms.schedule(ctx);
             return;
         }
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -29,7 +30,9 @@ public class PlanReceiver extends BroadcastReceiver {
         }
         long id = intent.getLongExtra("id", 0);
         Intent open = new Intent(ctx, MainActivity.class);
-        open.putExtra("route", "plans");
+        String route = intent.getStringExtra("route");
+        if (route == null) route = "plans";
+        if (!route.isEmpty()) open.putExtra("route", route);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(ctx, (int) (id % 1_000_000_000L), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, CHANNEL) : new Notification.Builder(ctx);

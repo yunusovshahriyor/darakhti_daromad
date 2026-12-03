@@ -18,9 +18,14 @@ final class PlanAlarms {
 
     private static int code(long id) { return (int) (id % 1_000_000_000L); }
 
-    private static PendingIntent intent(Context ctx, long id, String title, String body, int flags) {
+    static PendingIntent intent(Context ctx, long id, String title, String body, int flags) {
+        return intent(ctx, id, title, body, "plans", flags);
+    }
+
+    static PendingIntent intent(Context ctx, long id, String title, String body, String route, int flags) {
         Intent i = new Intent(ctx, PlanReceiver.class);
         i.setAction("tj.darakhti.daromad.PLAN_" + id);
+        i.putExtra("route", route);
         i.putExtra("id", id);
         i.putExtra("title", title);
         i.putExtra("body", body);
@@ -60,6 +65,23 @@ final class PlanAlarms {
                 else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
             } catch (Exception ignored) { /* як сатр нодуруст */ }
         }
+    }
+
+    /** Як огоҳинома (барои вақти кор). */
+    static void scheduleOne(Context ctx, long id, String title, String body, String route, long at) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        PendingIntent pi = intent(ctx, id, title, body, route, PendingIntent.FLAG_UPDATE_CURRENT);
+        boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+        if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+    }
+
+    static void cancelOne(Context ctx, long id) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        PendingIntent pi = intent(ctx, id, "", "", "", PendingIntent.FLAG_NO_CREATE);
+        if (pi != null) { am.cancel(pi); pi.cancel(); }
     }
 
     static void restore(Context ctx) {

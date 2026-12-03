@@ -193,6 +193,7 @@ public class OverlayPlugin extends Plugin {
     public void setYandex(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("enabled", false));
         prefs().edit().putBoolean("yp_on", on).apply();
+        WorkAlarms.schedule(getContext());
         call.resolve();
     }
 
@@ -210,6 +211,7 @@ public class OverlayPlugin extends Plugin {
     public void setWorkLimits(PluginCall call) {
         prefs().edit().putString("wk_limit_h", String.valueOf(call.getString("limit", "12")).replace(',', '.'))
             .putString("wk_rest_h", String.valueOf(call.getString("rest", "6")).replace(',', '.')).apply();
+        WorkAlarms.schedule(getContext());
         call.resolve();
     }
 
@@ -217,6 +219,7 @@ public class OverlayPlugin extends Plugin {
     @PluginMethod
     public void resetWork(PluginCall call) {
         prefs().edit().remove("wk_state").putLong("wk_worked", 0).putLong("wk_since", 0).apply();
+        WorkAlarms.schedule(getContext());
         call.resolve();
     }
 
