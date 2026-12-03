@@ -123,6 +123,20 @@ public class OverlayPlugin extends Plugin {
         }
     }
 
+    /** Баровардани маблағи Яндекс Про (дар «Вывод средств» пахш шуд): рӯйхат як маротиба гирифта мешавад. */
+    @PluginMethod
+    public void takeWithdrawals(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(prefs().getString("wd_pending", "[]"));
+            r.put("items", new com.getcapacitor.JSArray(arr.toString()));
+            prefs().edit().putString("wd_pending", "[]").apply();
+        } catch (Exception e) {
+            r.put("items", new com.getcapacitor.JSArray());
+        }
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void setGoals(PluginCall call) {
         com.getcapacitor.JSArray items = call.getArray("items");

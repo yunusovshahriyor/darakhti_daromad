@@ -107,6 +107,7 @@ public class ScreenReaderService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (prefs == null || e == null || e.getPackageName() == null || !target().contentEquals(e.getPackageName())) return;
         if (!prefs.getBoolean("yp_on", false)) return;
+        if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) handleClick(e);
         prefs.edit().putInt("dbg_events", prefs.getInt("dbg_events", 0) + 1).apply();
         // Кам-кам хондан: бештар аз як маротиба дар 0,7 сония не, аммо ҳолати охирин ҳатман хонда мешавад
         long wait = Math.max(0, 700 - (SystemClock.uptimeMillis() - last));
@@ -141,6 +142,7 @@ public class ScreenReaderService extends AccessibilityService {
         prefs.edit().putInt("dbg_items", items.size()).putString("dbg_texts", sb.toString()).apply();
 
         detectPage(items);
+        parseWithdraw(items);
         // Блоки идораи вақт дар «Профиль» (ба ҷои баннери «Режимы дохода…»)
         try { updateCard(items); } catch (Exception ex) { prefs.edit().putString("dbg_price", "card err: " + ex).apply(); hideCard(); }
 
@@ -217,11 +219,70 @@ public class ScreenReaderService extends AccessibilityService {
         else {
             boolean other = false;
             for (Item it : items) {
-                if (has(it, "история заказов") || has(it, "средний доход") || has(it, "мой транспорт") || has(it, "тарифы и опции") || it.text.equalsIgnoreCase("Водитель такси")) { other = true; break; }
+                if (has(it, "вывод средств") || has(it, "сумма вывода") || has(it, "история заказов") || has(it, "средний доход") || has(it, "мой транспорт") || has(it, "тарифы и опции") || it.text.equalsIgnoreCase("Водитель такси")) { other = true; break; }
             }
             main = !other;
         }
         if (prefs.getBoolean("yp_main", true) != main) prefs.edit().putBoolean("yp_main", main).apply();
+    }
+
+
+    // ---------- Баровардани маблағ («Вывод средств»): «Поступит вам» → даромад дар ҳисоби Т-Банк ----------
+    private long lastWd = 0;
+
+    /** Матни тугма ва наздикони он (то 3 сатҳ боло, фарзандон) дар як сатр. */
+    private static void gather(AccessibilityNodeInfo n, StringBuilder out, int depth) {
+        if (n == null || depth > 3) return;
+        if (n.getText() != null) out.append(n.getText()).append(' ');
+        if (n.getContentDescription() != null) out.append(n.getContentDescription()).append(' ');
+        for (int i = 0; i < n.getChildCount(); i++) gather(n.getChild(i), out, depth + 1);
+    }
+
+    private void handleClick(AccessibilityEvent e) {
+        StringBuilder t = new StringBuilder();
+        if (e.getText() != null) for (CharSequence c : e.getText()) t.append(c).append(' ');
+        if (e.getContentDescription() != null) t.append(e.getContentDescription()).append(' ');
+        AccessibilityNodeInfo src = e.getSource();
+        if (src != null) {
+            gather(src, t, 0);
+            AccessibilityNodeInfo p = src.getParent();
+            for (int up = 0; p != null && up < 2; up++, p = p.getParent()) {
+                if (p.getText() != null) t.append(p.getText()).append(' ');
+                if (p.getContentDescription() != null) t.append(p.getContentDescription()).append(' ');
+            }
+        }
+        String tl = t.toString().toLowerCase(java.util.Locale.ROOT);
+        prefs.edit().putString("dbg_click", tl.length() > 80 ? tl.substring(0, 80) : tl).apply();
+        if (!tl.contains("отправить запрос")) return;
+        double amount = num(prefs.getString("wd_amount", "0"));
+        long seen = prefs.getLong("wd_at", 0);
+        long now = System.currentTimeMillis();
+        if (amount <= 0 || now - seen > 10 * 60_000L || now - lastWd < 8000) return;
+        lastWd = now;
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(prefs.getString("wd_pending", "[]"));
+            arr.put(new org.json.JSONObject().put("id", now).put("amount", amount).put("at", now));
+            prefs.edit().putString("wd_pending", arr.toString()).putString("wd_amount", "0").putString("wd_last", fmtRub(amount) + " · " + OverlayService.todayKey()).apply();
+        } catch (Exception ignored) { /* skip */ }
+    }
+
+    /** Саҳифаи «Вывод средств»: маблағи сатри «Поступит вам» (бе комиссия) нигоҳ дошта мешавад, то пахши «Отправить запрос». */
+    private void parseWithdraw(List<Item> items) {
+        Item pv = null;
+        boolean page = false;
+        for (Item it : items) {
+            if (has(it, "поступит вам")) pv = it;
+            if (has(it, "вывод средств") || has(it, "сумма вывода")) page = true;
+        }
+        if (pv == null || !page) return;
+        for (Item it : items) {
+            if (it == pv || it.text.length() > 24 || !RUB.matcher(it.text).matches()) continue;
+            if (Math.abs(it.r.centerY() - pv.r.centerY()) < 90 && it.r.left > pv.r.right - 10) {
+                double v = num(it.text);
+                if (v > 0) prefs.edit().putString("wd_amount", String.valueOf(v)).putLong("wd_at", System.currentTimeMillis()).apply();
+                return;
+            }
+        }
     }
 
     // ---------- Сомонӣ болои нархи фармоиш (тафсилоти фармоиш) ----------

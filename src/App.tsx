@@ -9,7 +9,7 @@ import type { VoiceResult } from './voiceParse';
 import AuthPage from './components/AuthPage';
 import SyncBadge from './components/SyncBadge';
 import SyncSheet from './components/SyncSheet';
-import { BASE, activeCode, setActiveCode } from './currency';
+import { BASE, activeCode, fetchRate, setActiveCode } from './currency';
 import { nav, refresh, success, tap, warn } from './haptic';
 import LockScreen from './components/LockScreen';
 import { autoHide, getLock, isLockOn } from './lock';
@@ -191,8 +191,31 @@ export default function App() {
         else if (value === 'plans') { setAcct(null); setSub('plans'); }
       } catch { /* ignore */ }
     };
+    // Баровардани маблағ аз Яндекс Про: даромад ба ҳисоби Т-Банк (агар нест — сохта мешавад) бо санаи имрӯза
+    const takeWd = async () => {
+      try {
+        const { items } = await o.takeWithdrawals();
+        for (const w of items ?? []) {
+          let amount = w.amount;
+          const code = activeCode();
+          if (code !== 'RUB') { try { amount = Math.round(w.amount * (await fetchRate('RUB', code)).rate * 100) / 100; } catch { /* ҳамон рақам */ } }
+          const date = new Date(w.at).toLocaleDateString('sv-SE');
+          setState(s => {
+            const found = s.accounts.find(a => !a.archived && /(^|[^а-яa-z])(т[\s-]?банк|t[\s-]?bank|тинькофф|tinkoff)/i.test(a.name));
+            const acc = found ?? { id: `a${uid()}`, name: 'Т-Банк', icon: '🏦', color: '#f5c400' };
+            return {
+              ...s,
+              accounts: found ? s.accounts : [...s.accounts, acc],
+              incomes: [{ id: uid(), title: 'Яндекс Про · баровардан', source: 'Яндекс Про', amount, date, alloc: { [acc.id]: amount } }, ...s.incomes],
+            };
+          });
+          setToast(`💸 Яндекс Про → Т-Банк: +${amount}`);
+        }
+      } catch { /* ignore */ }
+    };
     void take();
-    const vis = () => { if (document.visibilityState === 'visible') void take(); };
+    void takeWd();
+    const vis = () => { if (document.visibilityState === 'visible') { void take(); void takeWd(); } };
     window.addEventListener('native-open', take);
     document.addEventListener('visibilitychange', vis);
     return () => { window.removeEventListener('native-open', take); document.removeEventListener('visibilitychange', vis); };
