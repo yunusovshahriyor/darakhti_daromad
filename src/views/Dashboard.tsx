@@ -3,9 +3,8 @@ import { CSSProperties, useEffect, useState } from 'react';
 import Donut from '../components/Donut';
 import AccountScopeSheet from '../components/AccountScopeSheet';
 import RecurringDue from '../components/RecurringDue';
-import QuickLine from '../components/QuickLine';
 import { Count, useCountUp } from '../useCountUp';
-import { BackIcon, ChevronDownIcon, ChevronIcon, EyeIcon, EyeOffIcon, FilterIcon, ScanIcon } from '../components/Icons';
+import { BackIcon, ChevronDownIcon, ChevronIcon, EyeIcon, EyeOffIcon, FilterIcon, ScanIcon, TasksIcon } from '../components/Icons';
 import PeriodSheet from '../components/PeriodSheet';
 import {
   ACCOUNTS, ACCOUNT_ORDER, CARD_COLORS, PERIOD_LABELS, balancesOf, fmt, forecast,
@@ -99,6 +98,9 @@ export default function Dashboard({ state, setState, hidden, onToggleHidden, onN
   const bigSize = balText.length <= 6 ? '3.6rem' : balText.length <= 8 ? '3rem' : balText.length <= 10 ? '2.4rem' : '2rem';
   const pctSpent = incomeNow > 0 ? Math.min(100, (spentNow / incomeNow) * 100) : spentNow > 0 ? 100 : 0;
 
+  // Шумораи корҳои имрӯзаи иҷронашуда барои нишони болои тугма
+  const todayCount = (state.plans ?? []).filter(p => !p.done && p.date === today()).length;
+
   // ----- Ҳисобҳо -----
   const bal = balancesOf(state);
   const months = monthlyIncome(incomes);
@@ -114,29 +116,17 @@ export default function Dashboard({ state, setState, hidden, onToggleHidden, onN
             <small>{brand().tag}</small>
           </div>
         </div>
-        <button className="avatar-btn" onClick={onScan} aria-label="Скан кардани чек"><ScanIcon /></button>
+        <div className="head-actions">
+          <button className="avatar-btn plan-btn" onClick={onPlans} aria-label="Нақшаҳои рӯз">
+            <TasksIcon />
+            {todayCount > 0 && <span className="plan-badge">{todayCount > 99 ? '99+' : todayCount}</span>}
+          </button>
+          <button className="avatar-btn" onClick={onScan} aria-label="Скан кардани чек"><ScanIcon /></button>
+        </div>
       </header>
 
       <RecurringDue state={state} setState={setState} onToast={onToast} />
 
-      {(() => {
-        const open = (state.plans ?? []).filter(p => !p.done);
-        const t0 = today();
-        const late = open.filter(p => p.date < t0).length;
-        const todays = open.filter(p => p.date === t0).sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'));
-        const sum = todays.reduce((s, p) => s + (p.amount ?? 0), 0);
-        const next = todays[0];
-        return (
-          <button className="plan-card" onClick={onPlans}>
-            <span className="pc-ic">🗓</span>
-            <span className="pc-t">
-              <b>{todays.length > 0 ? `Имрӯз: ${todays.length} кор${sum > 0 ? ` · ${fmt(sum)} смн` : ''}` : open.length > 0 ? 'Имрӯз корҳо нест' : 'Нақшаи рӯз'}</b>
-              <small>{next ? `${next.time ? `⏰ ${next.time} · ` : ''}${next.title}` : open.length > 0 ? `${open.length} кор дар интизор` : 'Корҳо ва мақсадҳоро илова кунед'}{late > 0 ? ` · ⚠️ ${late} иҷро нашуда` : ''}</small>
-            </span>
-            <ChevronIcon />
-          </button>
-        );
-      })()}
 
       <div className="period-nav">
         <button className="pn-btn" onClick={() => setOffset(o => o - 1)} aria-label="Давраи пештара">
@@ -200,7 +190,6 @@ export default function Dashboard({ state, setState, hidden, onToggleHidden, onN
         <div className="line"><i style={{ width: `${pctSpent}%` }} className={pctSpent > 90 ? 'warn' : ''} /></div>
       </div>
 
-      <QuickLine state={state} setState={setState} onSaved={onToast} className="home" />
 
       <div className="mini-cards">
         <div className="mini">

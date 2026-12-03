@@ -93,3 +93,11 @@ export const ScanIcon = () => (
     <path d="M8 9h8M8 12.5h8M8 16h5" />
   </svg>
 );
+
+export const TasksIcon = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <rect x="4" y="4.5" width="16" height="16" rx="3" />
+    <path d="M8 3v3M16 3v3M4 9.5h16" />
+    <path d="m8.8 14.6 2.2 2.2 4.2-4.4" />
+  </svg>
+);
