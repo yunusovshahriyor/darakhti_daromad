@@ -2,7 +2,7 @@ import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react';
 import AddSheet from './components/AddSheet';
 import Sheet from './components/Sheet';
 import Plans from './views/Plans';
-import { usePlanReminders } from './plans';
+import { markDone, usePlanReminders } from './plans';
 import VoiceOverlay from './components/VoiceOverlay';
 import { voiceSupported } from './voice';
 import type { VoiceResult } from './voiceParse';
@@ -213,9 +213,17 @@ export default function App() {
         }
       } catch { /* ignore */ }
     };
+    // Мақсадҳои пулӣ, ки даромади имрӯза пӯшонд: нақша иҷрошуда мешавад
+    const takeDone = async () => {
+      try {
+        const { ids } = await o.takeGoalsDone();
+        if (ids?.length) setState(s => ({ ...s, plans: ids.reduce((list, id) => markDone(list, id), s.plans ?? []) }));
+      } catch { /* ignore */ }
+    };
     void take();
     void takeWd();
-    const vis = () => { if (document.visibilityState === 'visible') { void take(); void takeWd(); } };
+    void takeDone();
+    const vis = () => { if (document.visibilityState === 'visible') { void take(); void takeWd(); void takeDone(); } };
     window.addEventListener('native-open', take);
     document.addEventListener('visibilitychange', vis);
     return () => { window.removeEventListener('native-open', take); document.removeEventListener('visibilitychange', vis); };

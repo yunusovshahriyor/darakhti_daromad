@@ -137,6 +137,19 @@ public class OverlayPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** Мақсадҳое, ки даромади имрӯза онҳоро пӯшонд: рӯйхат як маротиба гирифта мешавад. */
+    @PluginMethod
+    public void takeGoalsDone(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            r.put("ids", new com.getcapacitor.JSArray(prefs().getString("goals_done", "[]")));
+            prefs().edit().putString("goals_done", "[]").apply();
+        } catch (Exception e) {
+            r.put("ids", new com.getcapacitor.JSArray());
+        }
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void setGoals(PluginCall call) {
         com.getcapacitor.JSArray items = call.getArray("items");

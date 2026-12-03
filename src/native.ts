@@ -27,7 +27,9 @@ export interface OverlayApi {
   /** «Вывод средств» дар Яндекс Про: маблағи «Поступит вам» (як маротиба). */
   takeWithdrawals(): Promise<{ items: { id: number; amount: number; at: number }[] }>;
   /** Мақсадҳои пулии нақшаҳо (имрӯз/пагоҳ) барои блоки маблағи Яндекс Про. */
-  setGoals(o: { unit: string; items: { title: string; amount: number; text: string; date: string; tomorrow: boolean; late: boolean }[] }): Promise<void>;
+  setGoals(o: { unit: string; items: { id: number; title: string; amount: number; text: string; date: string; done: boolean }[] }): Promise<void>;
+  /** Мақсадҳое, ки даромади имрӯза онҳоро пӯшонд (дар Яндекс Про): нақшаҳо иҷрошуда мешаванд. */
+  takeGoalsDone(): Promise<{ ids: number[] }>;
   getYandex(): Promise<{ wkYaLeft: string; wkSync: number; wkState: string; wkWorked: number; wkSince: number; wkLimit: string; wkRest: string; power: string; feeYa: string; feePark: string; last: string; enabled: boolean; amount: string; date: string; events: number; items: number; texts: string; ypPkg: string; curPkg: string; curName: string; price: string }>;
 }
 

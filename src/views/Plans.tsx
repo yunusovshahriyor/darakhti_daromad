@@ -3,8 +3,8 @@ import Empty from '../components/Empty';
 import Fab from '../components/Fab';
 import PlanSheet, { planDateText } from '../components/PlanSheet';
 import SwipeRow from '../components/SwipeRow';
-import { byPlan, nextDate } from '../plans';
-import { fmt, today, uid } from '../model';
+import { byPlan, markDone } from '../plans';
+import { fmt, today } from '../model';
 import type { Plan } from '../types';
 import type { Props } from './props';
 
@@ -29,19 +29,7 @@ export default function Plans({ state, setState, onToast }: Props & { onToast: (
   }, [plans, t]);
 
   const toggle = (p: Plan) => {
-    setState(s => {
-      const list = s.plans ?? [];
-      const mark = list.map(x => (x.id === p.id ? (x.done ? { ...x, done: false, doneAt: undefined } : { ...x, done: true, doneAt: today() }) : x));
-      // Нақшаи такрорӣ: баъд аз иҷро нусхаи навбатӣ сохта мешавад
-      if (!p.done && p.repeat) {
-        const nd = nextDate(p.date, p.repeat);
-        if (!list.some(x => x.title === p.title && x.date === nd && !x.done)) {
-          const { done: _d, doneAt: _a, id: _i, ...rest } = p;
-          return { ...s, plans: [...mark, { ...rest, id: uid(), date: nd }] };
-        }
-      }
-      return { ...s, plans: mark };
-    });
+    setState(s => ({ ...s, plans: markDone(s.plans ?? [], p.id, !p.done) }));
     if (!p.done) onToast('Иҷро шуд ✓');
   };
 

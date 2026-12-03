@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { overlayApi } from './native';
 import { activeCode, defOf } from './currency';
-import { fmt, today } from './model';
+import { fmt, today, uid } from './model';
 import type { Plan, State } from './types';
 
 export const REMIND_OPTIONS: { v: number; label: string }[] = [
@@ -99,10 +99,10 @@ export function usePlanReminders(state: State, onToast: (m: string) => void) {
     const t0 = today();
     const t1 = addDaysIso(t0, 1);
     const items = (plans ?? [])
-      .filter(p => !p.done && (p.amount ?? 0) > 0 && p.date <= t1)
-      .sort(byPlan)
-      .slice(0, 12)
-      .map(p => ({ title: p.title, amount: p.amount ?? 0, text: fmt(p.amount ?? 0), date: p.date, tomorrow: p.date === t1, late: p.date < t0 }));
+      .filter(p => (p.amount ?? 0) > 0 && ((!p.done && p.date <= t1) || (p.done && p.doneAt === t0)))
+      .sort((a, b) => (a.amount ?? 0) - (b.amount ?? 0))
+      .slice(0, 16)
+      .map(p => ({ id: p.id, title: p.title, amount: p.amount ?? 0, text: fmt(p.amount ?? 0), date: p.done ? t0 : p.date, done: !!p.done }));
     const t = setTimeout(() => { void api.setGoals({ unit: defOf(activeCode()).label, items }).catch(() => undefined); }, 400);
     return () => clearTimeout(t);
   }, [plans, state.currency]);
@@ -135,3 +135,18 @@ export function usePlanReminders(state: State, onToast: (m: string) => void) {
 }
 
 export const todayPlans = (state: State) => (state.plans ?? []).filter(p => p.date === today() && !p.done);
+
+/** Иҷро кардани нақша (бо такрор: нусхаи навбатӣ сохта мешавад). Боз кардани нақшаи иҷрошуда — `done: false`. */
+export function markDone(list: Plan[], id: number, done = true): Plan[] {
+  const p = list.find(x => x.id === id);
+  if (!p || !!p.done === done) return list;
+  const mark = list.map(x => (x.id === id ? (done ? { ...x, done: true, doneAt: today() } : { ...x, done: false, doneAt: undefined }) : x));
+  if (done && p.repeat) {
+    const nd = nextDate(p.date, p.repeat);
+    if (!list.some(x => x.title === p.title && x.date === nd && !x.done)) {
+      const { done: _d, doneAt: _a, id: _i, ...rest } = p;
+      return [...mark, { ...rest, id: uid(), date: nd }];
+    }
+  }
+  return mark;
+}

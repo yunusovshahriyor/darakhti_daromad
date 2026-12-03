@@ -198,8 +198,8 @@ public class OverlayService extends Service {
         String amt = today && !prefs.getString("yp_amount", "").isEmpty() ? prefs.getString("yp_amount", "") : "0 ₽"; // рӯзи нав — аз сифр
         String tjs = toSomoni(amt);
         int orders = todayKey().equals(prefs.getString("yp_orders_date", "")) ? prefs.getInt("yp_orders", 0) : 0;
-        org.json.JSONArray goals = readGoals();
-        String full = amt + "|" + tjs + "|" + orders + "|" + goalsOpen + "|" + goals.toString() + "|" + amt;
+        evalGoals(amt);
+        String full = amt + "|" + tjs + "|" + orders + "|" + goalsOpen + "|" + goalsKey;
         if (!full.equals(lastShown)) {
             lastShown = full;
             android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(amt);
@@ -213,7 +213,7 @@ public class OverlayService extends Service {
             sb.append("\nЗаказҳо: ").append(String.valueOf(orders));
             sb.setSpan(new android.text.style.RelativeSizeSpan(0.68f), m + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             sb.setSpan(new android.text.style.ForegroundColorSpan(0xCCFFFFFF), m + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            appendGoals(sb, goals, amt);
+            if (goalsOpen) appendGoals(sb);
             label.setText(sb);
         }
         if (label.getVisibility() != View.VISIBLE) label.setVisibility(View.VISIBLE);
@@ -228,49 +228,122 @@ public class OverlayService extends Service {
         try { return Double.parseDouble(t.replaceAll("[^0-9,.-]", "").replace(',', '.')); } catch (Exception e) { return 0; }
     }
 
-    /** Мақсадҳои пулӣ (аз «Нақшаҳо»): ҷамъ, боқимонда нисбат ба даромади имрӯза. Пахши маблағ — кушодан/пӯшидан. */
-    private void appendGoals(android.text.SpannableStringBuilder sb, org.json.JSONArray goals, String earned) {
-        String unit = prefs.getString("goals_unit", "");
-        int h = sb.length();
-        sb.append(goalsOpen ? "\n▾ Мақсадҳо" : "\n▸ Мақсадҳо: " + (goals.length() + 1));
-        sb.setSpan(new android.text.style.RelativeSizeSpan(0.68f), h + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFD600), h + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        if (!goalsOpen) return;
-        double sumToday = 0;
-        boolean tomorrowHead = false;
-        for (int i = 0; i < goals.length(); i++) {
+    /** Як мақсад: маблағ, ҳолат (иҷро шуд), пагоҳ. */
+    private static final class Goal {
+        long id; String title; String text; double amount; boolean done; boolean tomorrow; boolean covered;
+    }
+
+    private final java.util.List<Goal> goalList = new java.util.ArrayList<>();
+    private String goalsKey = "";
+    private double gEarned, gFuture, gGoalsSum, gSurplus, gLeft, gTarget;
+    private boolean gAllDone;
+
+    /**
+     * 10% аз даромади умумӣ ба «Для будущего» меравад, 90% боқимонда мақсадҳоро мепӯшонад (аз хурд ба калон).
+     * Мақсад, ки пурра пӯшонда шуд, иҷрошуда ҳисоб мешавад (дар Яндекс Про ✓ ва дар барнома нақша иҷро мешавад).
+     */
+    private void evalGoals(String earned) {
+        goalList.clear();
+        org.json.JSONArray arr = readGoals();
+        String today = todayKey();
+        for (int i = 0; i < arr.length(); i++) {
             try {
-                org.json.JSONObject g = goals.getJSONObject(i);
-                String day = g.optString("date");
-                boolean tomorrow = day.compareTo(todayKey()) > 0;
-                boolean late = day.compareTo(todayKey()) < 0;
-                if (tomorrow && !tomorrowHead) {
-                    tomorrowHead = true;
-                    int a = sb.length();
-                    sb.append("\nПагоҳ");
-                    sb.setSpan(new android.text.style.RelativeSizeSpan(0.64f), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    sb.setSpan(new android.text.style.ForegroundColorSpan(0x99FFFFFF), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                }
-                if (!tomorrow) sumToday += g.optDouble("amount", 0);
-                int a = sb.length();
-                sb.append("\n").append(late ? "⚠ " : "").append(g.optString("title")).append(" · ").append(g.optString("text")).append(unit.isEmpty() ? "" : " " + unit);
-                sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                sb.setSpan(new android.text.style.ForegroundColorSpan(tomorrow ? 0xAAFFFFFF : 0xFFFFFFFF), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                org.json.JSONObject g = arr.getJSONObject(i);
+                Goal x = new Goal();
+                x.id = g.optLong("id");
+                x.title = g.optString("title");
+                x.text = g.optString("text");
+                x.amount = g.optDouble("amount", 0);
+                x.done = g.optBoolean("done");
+                x.tomorrow = g.optString("date").compareTo(today) > 0;
+                goalList.add(x);
             } catch (Exception ignored) { /* сатри хоро */ }
         }
-        // «Для будущего»: 10% аз даромади умумии имрӯза, ҳамеша дар поёни рӯйхат
-        double futureRub = numberOf(earned) * 0.10;
+        java.util.Collections.sort(goalList, (a, b) -> Double.compare(a.amount, b.amount));
+        gEarned = numberOf(earned);
+        gFuture = gEarned * 0.10;
+        double avail = gEarned * 0.90;
+        double cum = 0;
+        gGoalsSum = 0;
+        boolean any = false;
+        gAllDone = true;
+        StringBuilder key = new StringBuilder();
+        java.util.List<Long> fresh = new java.util.ArrayList<>();
+        for (Goal x : goalList) {
+            if (x.tomorrow) continue;
+            any = true;
+            cum += x.amount;
+            gGoalsSum += x.amount;
+            x.covered = x.done || cum <= avail + 0.005;
+            if (!x.covered) gAllDone = false;
+            if (x.covered && !x.done) fresh.add(x.id);
+        }
+        if (!any) gAllDone = false;
+        gTarget = gGoalsSum / 0.90;
+        gLeft = gTarget - gEarned;
+        gSurplus = avail - gGoalsSum;
+        for (Goal x : goalList) key.append(x.id).append(x.covered ? 'y' : 'n').append(x.done ? 'd' : '_').append(x.text).append(';');
+        goalsKey = key.append(String.format(java.util.Locale.US, "%.2f|%.2f", gFuture, gLeft)).toString();
+        // Мақсадҳои навпӯшонидашуда: ба барнома мерасонем (як маротиба барои ҳар id дар як рӯз)
+        if (!fresh.isEmpty()) {
+            try {
+                String day = todayKey();
+                org.json.JSONObject sent = new org.json.JSONObject(prefs.getString("goals_sent", "{}"));
+                if (!day.equals(sent.optString("day"))) sent = new org.json.JSONObject().put("day", day).put("ids", new org.json.JSONArray());
+                org.json.JSONArray sentIds = sent.getJSONArray("ids");
+                org.json.JSONArray out = new org.json.JSONArray(prefs.getString("goals_done", "[]"));
+                boolean changed = false;
+                for (Long id : fresh) {
+                    boolean has = false;
+                    for (int k = 0; k < sentIds.length(); k++) if (sentIds.optLong(k) == id) has = true;
+                    if (!has) { sentIds.put((long) id); out.put((long) id); changed = true; }
+                }
+                if (changed) prefs.edit().putString("goals_sent", sent.toString()).putString("goals_done", out.toString()).apply();
+            } catch (Exception ignored) { /* skip */ }
+        }
+    }
+
+    private static String money(String fmt, double v) {
+        return String.format(java.util.Locale.US, fmt, v).replace(',', '\u00a0');
+    }
+
+    /** Мақсадҳои пулӣ (аз «Нақшаҳо»), аз хурд ба калон: ✓ — пӯшонда шуд; дар поён «Для будущего», «Боқӣ» ё «Захира». */
+    private void appendGoals(android.text.SpannableStringBuilder sb) {
+        String unit = prefs.getString("goals_unit", "");
+        int h = sb.length();
+        sb.append("\n▾ Мақсадҳо");
+        sb.setSpan(new android.text.style.RelativeSizeSpan(0.68f), h + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFD600), h + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        boolean tomorrowHead = false;
+        for (Goal x : goalList) {
+            if (x.tomorrow && !tomorrowHead) {
+                tomorrowHead = true;
+                int a = sb.length();
+                sb.append("\nПагоҳ");
+                sb.setSpan(new android.text.style.RelativeSizeSpan(0.64f), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new android.text.style.ForegroundColorSpan(0x99FFFFFF), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            int a = sb.length();
+            sb.append("\n").append(x.covered && !x.tomorrow ? "✓ " : "").append(x.title).append(" · ").append(x.text).append(unit.isEmpty() ? "" : " " + unit);
+            sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new android.text.style.ForegroundColorSpan(x.tomorrow ? 0xAAFFFFFF : x.covered ? 0xFF7BE0A8 : 0xFFFFFFFF), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        // «Для будущего»: 10% аз даромади умумии имрӯза, дар поёни рӯйхат
         int fa = sb.length();
-        sb.append(String.format(java.util.Locale.US, "\nДля будущего 10%% · %,.2f ₽", futureRub).replace(',', '\u00a0').replace('.', ','));
+        sb.append("\nДля будущего 10% · ").append(money("%,.2f", gFuture).replace('.', ',')).append(" ₽");
         sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), fa + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF7BE0A8), fa + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        // Агар асъор рубл бошад, боқимондаро аз даромади имрӯза мебарем
-        if (sumToday > 0 && "₽".equals(unit)) {
-            double left = sumToday - numberOf(earned);
+        if (gGoalsSum > 0 && "₽".equals(unit)) {
             int a = sb.length();
-            sb.append(left > 0 ? String.format(java.util.Locale.US, "\nБоқӣ: %,.0f ₽ аз %,.0f ₽", left, sumToday).replace(',', '\u00a0') : "\nМақсади имрӯза расид ✓");
+            if (gAllDone) {
+                sb.append(gSurplus > 0.5 ? "\nЗахира: " + money("%,.0f", gSurplus) + " ₽" : "\nМақсади имрӯза расид ✓");
+                sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF7BE0A8), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } else {
+                // Мақсад + 10% «Для будущего»: ҳамагӣ чанд ₽ кор кардан лозим
+                sb.append("\nБоқӣ: " + money("%,.0f", gLeft) + " ₽ аз " + money("%,.0f", gTarget) + " ₽");
+                sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFC9D6FF), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
             sb.setSpan(new android.text.style.RelativeSizeSpan(0.75f), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            sb.setSpan(new android.text.style.ForegroundColorSpan(left > 0 ? 0xFFC9D6FF : 0xFF7BE0A8), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
     }
 
