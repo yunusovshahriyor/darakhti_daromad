@@ -1134,5 +1134,20 @@
 "Корҳо ва мақсадҳоро илова кунед": "Add tasks and goals",
 "Имрӯз: {0} кор": "Today: {0} tasks",
 "{0} кор дар интизор": "{0} tasks pending",
-"⚠️ {0} иҷро нашуда": "⚠️ {0} not done"
+"⚠️ {0} иҷро нашуда": "⚠️ {0} not done",
+"Як": "Sun",
+"Шб": "Sat",
+"Рӯзи интихобшуда": "Selected day",
+"Рӯз холӣ аст": "The day is free",
+"🎉 Ҳамаи корҳо иҷро шуд": "🎉 All tasks done",
+"Кори нав… (09:00 Ном 1500)": "New task… (09:00 Name 1500)",
+"Илова шуд ✓": "Added ✓",
+"Иҷрошуда": "Done",
+"Имрӯз ҳанӯз кор нест": "No tasks for today yet",
+"Барои ин рӯз кор нест": "No tasks for this day",
+"Дар сатри боло нависед ва «+»-ро пахш кунед. Бо соат («09:00 …») огоҳинома меояд.": "Type in the field above and press “+”. If you add a time (“09:00 …”), a reminder will arrive.",
+"ҳар рӯз": "every day",
+"ҳар ҳафта": "every week",
+"ҳар моҳ": "every month",
+"Бо тафсилот": "With details"
 }
