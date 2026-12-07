@@ -144,6 +144,7 @@ public class ScreenReaderService extends AccessibilityService {
 
         detectPage(items);
         parseWithdraw(items);
+        parseSummary(items);
         // Блоки идораи вақт дар «Профиль» (ба ҷои баннери «Режимы дохода…»)
         try { updateCard(items); } catch (Exception ex) { prefs.edit().putString("dbg_price", "card err: " + ex).apply(); hideCard(); }
 
@@ -227,6 +228,37 @@ public class ScreenReaderService extends AccessibilityService {
         if (prefs.getBoolean("yp_main", true) != main) prefs.edit().putBoolean("yp_main", main).apply();
     }
 
+
+
+    private static final Pattern ORDERS = Pattern.compile("^(\\d+)\\s+заказ\\p{L}*$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    /**
+     * Панели поёнии саҳифаи асосӣ: «13 заказов / 5 161,39 ₽» — шумораи заказҳо ва маблағи воқеии имрӯза аз Яндекс.
+     * Ҳангоми дидани он ҳарду қимат аз нав навсозӣ мешаванд (то ҳисоби худкор бо Яндекс мувофиқ шавад).
+     */
+    private void parseSummary(List<Item> items) {
+        for (Item o : items) {
+            Matcher m = ORDERS.matcher(o.text.trim());
+            if (!o.vis || !m.matches()) continue;
+            Item best = null;
+            for (Item a : items) {
+                if (a == o || !a.vis || a.text.length() > 24 || !RUB.matcher(a.text).matches()) continue;
+                int dy = a.r.top - o.r.bottom;
+                if (dy < -20 || dy > 160 || Math.abs(a.r.left - o.r.left) > 90) continue;
+                if (best == null || a.r.top < best.r.top) best = a;
+            }
+            if (best == null) continue;
+            double v = num(best.text);
+            if (v < 0) continue;
+            String amt = best.text.replaceAll("[\\s\\u00a0\\u202f]+", " ").trim();
+            if (!amt.endsWith("₽") && !amt.endsWith("Р")) amt += " ₽";
+            String today = OverlayService.todayKey();
+            prefs.edit().putString("yp_amount", amt).putString("yp_date", today)
+                .putInt("yp_orders", Integer.parseInt(m.group(1))).putString("yp_orders_date", today)
+                .putString("dbg_summary", m.group(1) + " · " + amt).apply();
+            return;
+        }
+    }
 
     // ---------- Баровардани маблағ («Вывод средств»): «Поступит вам» → даромад дар ҳисоби Т-Банк ----------
     private long lastWd = 0;
