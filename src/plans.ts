@@ -93,19 +93,19 @@ export function usePlanReminders(state: State, onToast: (m: string) => void) {
     return () => clearTimeout(t);
   }, [plans]);
 
-  // Мақсадҳои пулӣ (то пагоҳ) — барои блоки маблағи «Яндекс Про»: пахш кардани маблағ рӯйхатро мекушояд
+  // Мақсадҳои пулии ҳамин рӯз (на гузашта, на пагоҳ) — барои блоки маблағи «Яндекс Про»: пахш кардани маблағ рӯйхатро мекушояд
   useEffect(() => {
     const api = overlayApi();
     if (!api) return;
     const t0 = today();
-    const t1 = addDaysIso(t0, 1);
+    const t1 = addDaysIso(t0, 1); // пагоҳ ҳам фиристода мешавад, то баъд аз 00:00 бе кушодани барнома рӯйхат нав шавад; Яндекс Про танҳо имрӯзро нишон медиҳад
     const items = (plans ?? [])
-      .filter(p => ((p.amount ?? 0) > 0 || (p.percent ?? 0) > 0) && ((!p.done && p.date <= t1) || (p.done && p.doneAt === t0)))
+      .filter(p => ((p.amount ?? 0) > 0 || (p.percent ?? 0) > 0) && (p.date === t0 || p.date === t1))
       .sort((a, b) => (a.percent ?? 0) - (b.percent ?? 0) || (a.amount ?? 0) - (b.amount ?? 0))
       // Нусхаҳои такрорӣ (як ном + маблағ + ҳолат) як маротиба нишон дода мешаванд
       .filter((p, i, arr) => arr.findIndex(q => q.title === p.title && q.amount === p.amount && q.percent === p.percent && !!q.done === !!p.done && (q.done || q.date === p.date)) === i)
       .slice(0, 16)
-      .map(p => ({ id: p.id, title: p.title, amount: p.amount ?? 0, percent: p.percent ?? 0, text: p.percent ? `${fmt(p.percent)}%` : fmt(p.amount ?? 0), date: p.done ? t0 : p.date, done: !!p.done }));
+      .map(p => ({ id: p.id, title: p.title, amount: p.amount ?? 0, percent: p.percent ?? 0, text: p.percent ? `${fmt(p.percent)}%` : fmt(p.amount ?? 0), date: p.date, done: !!p.done }));
     const t = setTimeout(() => { void api.setGoals({ unit: defOf(activeCode()).label, items }).catch(() => undefined); }, 400);
     return () => clearTimeout(t);
   }, [plans, state.currency]);

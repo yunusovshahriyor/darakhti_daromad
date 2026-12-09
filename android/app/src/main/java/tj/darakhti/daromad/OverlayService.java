@@ -250,6 +250,8 @@ public class OverlayService extends Service {
         for (int i = 0; i < arr.length(); i++) {
             try {
                 org.json.JSONObject g = arr.getJSONObject(i);
+                // Танҳо мақсадҳои ҳамин рӯз: гузашта ва пагоҳ нишон дода намешаванд (аз соати 00:00 рӯйхат худкор нав мешавад)
+                if (!today.equals(g.optString("date"))) continue;
                 Goal x = new Goal();
                 x.id = g.optLong("id");
                 x.title = g.optString("title");
