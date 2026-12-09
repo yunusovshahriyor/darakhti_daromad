@@ -50,7 +50,8 @@ export const byPlan = (a: Plan, b: Plan) =>
 export function planBody(p: Plan): string {
   const parts = [] as string[];
   if (p.time) parts.push(p.time);
-  if (p.amount && p.amount > 0) parts.push(`${fmt(p.amount)} смн`);
+  if (p.percent && p.percent > 0) parts.push(`${fmt(p.percent)}%`);
+  else if (p.amount && p.amount > 0) parts.push(`${fmt(p.amount)} смн`);
   if (p.note) parts.push(p.note);
   return parts.join(' · ');
 }
@@ -99,12 +100,12 @@ export function usePlanReminders(state: State, onToast: (m: string) => void) {
     const t0 = today();
     const t1 = addDaysIso(t0, 1);
     const items = (plans ?? [])
-      .filter(p => (p.amount ?? 0) > 0 && ((!p.done && p.date <= t1) || (p.done && p.doneAt === t0)))
-      .sort((a, b) => (a.amount ?? 0) - (b.amount ?? 0))
+      .filter(p => ((p.amount ?? 0) > 0 || (p.percent ?? 0) > 0) && ((!p.done && p.date <= t1) || (p.done && p.doneAt === t0)))
+      .sort((a, b) => (a.percent ?? 0) - (b.percent ?? 0) || (a.amount ?? 0) - (b.amount ?? 0))
       // Нусхаҳои такрорӣ (як ном + маблағ + ҳолат) як маротиба нишон дода мешаванд
-      .filter((p, i, arr) => arr.findIndex(q => q.title === p.title && q.amount === p.amount && !!q.done === !!p.done && (q.done || q.date === p.date)) === i)
+      .filter((p, i, arr) => arr.findIndex(q => q.title === p.title && q.amount === p.amount && q.percent === p.percent && !!q.done === !!p.done && (q.done || q.date === p.date)) === i)
       .slice(0, 16)
-      .map(p => ({ id: p.id, title: p.title, amount: p.amount ?? 0, text: fmt(p.amount ?? 0), date: p.done ? t0 : p.date, done: !!p.done }));
+      .map(p => ({ id: p.id, title: p.title, amount: p.amount ?? 0, percent: p.percent ?? 0, text: p.percent ? `${fmt(p.percent)}%` : fmt(p.amount ?? 0), date: p.done ? t0 : p.date, done: !!p.done }));
     const t = setTimeout(() => { void api.setGoals({ unit: defOf(activeCode()).label, items }).catch(() => undefined); }, 400);
     return () => clearTimeout(t);
   }, [plans, state.currency]);

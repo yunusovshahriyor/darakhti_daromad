@@ -230,12 +230,13 @@ public class OverlayService extends Service {
 
     /** Як мақсад: маблағ, ҳолат (иҷро шуд), пагоҳ. */
     private static final class Goal {
-        long id; String title; String text; double amount; boolean done; boolean tomorrow; boolean covered;
+        long id; String title; String text; double amount; double percent; boolean done; boolean tomorrow; boolean covered;
     }
 
     private final java.util.List<Goal> goalList = new java.util.ArrayList<>();
     private String goalsKey = "";
-    private double gEarned, gFuture, gGoalsSum, gSurplus, gLeft, gTarget;
+    private double gEarned, gFuture, gGoalsSum, gSurplus, gLeft, gTarget, gPctSum;
+    private boolean gDefaultFuture;
     private boolean gAllDone;
 
     /**
@@ -254,16 +255,26 @@ public class OverlayService extends Service {
                 x.title = g.optString("title");
                 x.text = g.optString("text");
                 x.amount = g.optDouble("amount", 0);
+                x.percent = g.optDouble("percent", 0);
                 x.done = g.optBoolean("done");
                 x.tomorrow = g.optString("date").compareTo(today) > 0;
                 goalList.add(x);
             } catch (Exception ignored) { /* сатри хоро */ }
         }
         // Аввал имрӯза (аз хурд ба калон), баъд пагоҳ (аз хурд ба калон)
-        java.util.Collections.sort(goalList, (a, b) -> a.tomorrow != b.tomorrow ? (a.tomorrow ? 1 : -1) : Double.compare(a.amount, b.amount));
+        // Аввал имрӯза (аз хурд ба калон), баъд пагоҳ; фоизҳо дар охир
+        java.util.Collections.sort(goalList, (a, b) -> a.tomorrow != b.tomorrow ? (a.tomorrow ? 1 : -1)
+            : (a.percent > 0) != (b.percent > 0) ? (a.percent > 0 ? 1 : -1) : Double.compare(a.percent > 0 ? a.percent : a.amount, b.percent > 0 ? b.percent : b.amount));
         gEarned = numberOf(earned);
-        gFuture = gEarned * 0.10;
-        double avail = gEarned * 0.90;
+        // Фоизҳои корбар (масалан «Для будущего» 20%) аз даромади умумӣ ҷудо мешаванд; агар набошанд — 10% «Для будущего» пешфарз
+        gPctSum = 0;
+        for (Goal x : goalList) if (!x.tomorrow && x.percent > 0) gPctSum += x.percent;
+        gDefaultFuture = gPctSum <= 0;
+        if (gDefaultFuture) gPctSum = 10;
+        if (gPctSum > 100) gPctSum = 100;
+        double keep = 1 - gPctSum / 100.0;
+        gFuture = gEarned * gPctSum / 100.0;
+        double avail = gEarned * keep;
         double cum = 0;
         gGoalsSum = 0;
         boolean any = false;
@@ -271,6 +282,7 @@ public class OverlayService extends Service {
         StringBuilder key = new StringBuilder();
         java.util.List<Long> fresh = new java.util.ArrayList<>();
         for (Goal x : goalList) {
+            if (x.percent > 0) { x.covered = !x.tomorrow && gEarned > 0; continue; }
             if (x.tomorrow) continue;
             any = true;
             cum += x.amount;
@@ -280,11 +292,11 @@ public class OverlayService extends Service {
             if (x.covered && !x.done) fresh.add(x.id);
         }
         if (!any) gAllDone = false;
-        gTarget = gGoalsSum / 0.90;
+        gTarget = keep > 0 ? gGoalsSum / keep : 0;
         gLeft = gTarget - gEarned;
         gSurplus = avail - gGoalsSum;
         for (Goal x : goalList) key.append(x.id).append(x.covered ? 'y' : 'n').append(x.done ? 'd' : '_').append(x.text).append(';');
-        goalsKey = key.append(String.format(java.util.Locale.US, "%.2f|%.2f", gFuture, gLeft)).toString();
+        goalsKey = key.append(String.format(java.util.Locale.US, "%.2f|%.2f|%.1f", gFuture, gLeft, gPctSum)).toString();
         // Мақсадҳои навпӯшонидашуда: ба барнома мерасонем (як маротиба барои ҳар id дар як рӯз)
         if (!fresh.isEmpty()) {
             try {
@@ -324,23 +336,33 @@ public class OverlayService extends Service {
                 sb.setSpan(new android.text.style.RelativeSizeSpan(0.64f), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 sb.setSpan(new android.text.style.ForegroundColorSpan(0x99FFFFFF), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
+            if (x.percent > 0 && !x.tomorrow) continue; // фоизҳо дар поён
             int a = sb.length();
-            sb.append("\n").append(x.covered && !x.tomorrow ? "✓ " : "").append(x.title).append(" · ").append(x.text).append(unit.isEmpty() ? "" : " " + unit);
+            sb.append("\n").append(x.covered && !x.tomorrow && x.percent <= 0 ? "✓ " : "").append(x.title).append(" · ").append(x.text).append(x.percent > 0 || unit.isEmpty() ? "" : " " + unit);
             sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             sb.setSpan(new android.text.style.ForegroundColorSpan(x.tomorrow ? 0xAAFFFFFF : x.covered ? 0xFF7BE0A8 : 0xFFFFFFFF), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        // «Для будущего»: 10% аз даромади умумии имрӯза, дар поёни рӯйхат
-        int fa = sb.length();
-        sb.append("\nДля будущего 10% · ").append(money("%,.2f", gFuture).replace('.', ',')).append(" ₽");
-        sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), fa + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF7BE0A8), fa + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        // Фоизҳо аз даромади умумии имрӯза (дар поёни рӯйхат): ҳар кадом бо маблағи ҳисобшуда
+        for (Goal x : goalList) {
+            if (x.percent <= 0 || x.tomorrow) continue;
+            int fa = sb.length();
+            sb.append("\n").append(x.title).append(" ").append(x.text).append(" · ").append(money("%,.2f", gEarned * x.percent / 100.0).replace('.', ',')).append(" ₽");
+            sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), fa + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF7BE0A8), fa + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        if (gDefaultFuture) {
+            int fa = sb.length();
+            sb.append("\nДля будущего 10% · ").append(money("%,.2f", gFuture).replace('.', ',')).append(" ₽");
+            sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), fa + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF7BE0A8), fa + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         if (gGoalsSum > 0 && "₽".equals(unit)) {
             int a = sb.length();
             if (gAllDone) {
                 sb.append(gSurplus > 0.5 ? "\nЗахира: " + money("%,.0f", gSurplus) + " ₽" : "\nМақсади имрӯза расид ✓");
                 sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF7BE0A8), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             } else {
-                // Мақсад + 10% «Для будущего»: ҳамагӣ чанд ₽ кор кардан лозим
+                // Мақсадҳо + фоизҳо (масалан 10% «Для будущего»): ҳамагӣ чанд ₽ кор кардан лозим
                 sb.append("\nБоқӣ: " + money("%,.0f", gLeft) + " ₽ аз " + money("%,.0f", gTarget) + " ₽");
                 sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFC9D6FF), a + 1, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }

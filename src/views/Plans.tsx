@@ -10,15 +10,18 @@ const WD = ['Як', 'Дш', 'Сш', 'Чш', 'Пш', 'Ҷм', 'Шб'];
 const DAYS = 14;
 
 /** «09:30 Ҳуҷҷатҳо 1500» → вақт, ном ва маблағ (ҳамагӣ ихтиёрӣ). */
-function parseQuick(text: string): { title: string; time?: string; amount?: number } {
+function parseQuick(text: string): { title: string; time?: string; amount?: number; percent?: number } {
   let t = text.trim();
   let time: string | undefined;
   let amount: number | undefined;
+  let percent: number | undefined;
+  const pc = t.match(/(\d+(?:[.,]\d+)?)\s*%/);
+  if (pc) { const v = parseFloat(pc[1].replace(',', '.')); if (v > 0 && v <= 100) { percent = v; t = (t.slice(0, pc.index) + ' ' + t.slice((pc.index ?? 0) + pc[0].length)).replace(/\s+/g, ' ').trim(); } }
   const m = t.match(/^(\d{1,2})[:.](\d{2})\s+/);
   if (m && +m[1] < 24 && +m[2] < 60) { time = `${m[1].padStart(2, '0')}:${m[2]}`; t = t.slice(m[0].length); }
-  const a = t.match(/\s(\d[\d\s]*(?:[.,]\d+)?)\s*(?:смн|₽|р\.?|руб\.?|с)?$/i);
+  const a = percent ? null : t.match(/\s(\d[\d\s]*(?:[.,]\d+)?)\s*(?:смн|₽|р\.?|руб\.?|с)?$/i);
   if (a) { const v = parseFloat(a[1].replace(/\s/g, '').replace(',', '.')); if (v >= 10) { amount = v; t = t.slice(0, a.index).trim(); } }
-  return { title: t, time, amount };
+  return { title: t, time, amount, percent };
 }
 
 /** Корҳо ва мақсадҳои рӯзона: рӯзро интихоб кунед, корро зуд илова кунед, бо як пахш иҷро кунед. */
@@ -51,7 +54,7 @@ export default function Plans({ state, setState, onToast }: Props & { onToast: (
     e.preventDefault();
     const q = parseQuick(quick);
     if (!q.title) return;
-    const plan: Plan = { id: uid(), title: q.title, date: sel, ...(q.time ? { time: q.time } : {}), ...(q.amount ? { amount: q.amount } : {}) };
+    const plan: Plan = { id: uid(), title: q.title, date: sel, ...(q.time ? { time: q.time } : {}), ...(q.amount ? { amount: q.amount } : {}), ...(q.percent ? { percent: q.percent } : {}) };
     setState(s => ({ ...s, plans: [...(s.plans ?? []), plan] }));
     setQuick('');
     onToast(q.time ? `Илова шуд ✓ · огоҳинома ${q.time}` : 'Илова шуд ✓');
@@ -72,7 +75,7 @@ export default function Plans({ state, setState, onToast }: Props & { onToast: (
             {p.note && <i className="pl-note">{p.note}</i>}
           </span>
         </button>
-        {p.amount ? <span className="pl-amt">{fmt(p.amount)}<small> смн</small></span> : null}
+        {p.percent ? <span className="pl-amt">{fmt(p.percent)}<small>%</small></span> : p.amount ? <span className="pl-amt">{fmt(p.amount)}<small> смн</small></span> : null}
       </div>
     </SwipeRow>
   );

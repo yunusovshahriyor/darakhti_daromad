@@ -1149,5 +1149,9 @@
 "ҳар рӯз": "every day",
 "ҳар ҳафта": "every week",
 "ҳар моҳ": "every month",
-"Бо тафсилот": "With details"
+"Бо тафсилот": "With details",
+"Маблағи собит": "Fixed amount",
+"% аз даромади рӯз": "% of the day’s income",
+"Фоиз аз даромад, % (ихтиёрӣ)": "Percent of income, % (optional)",
+"Масалан «Для будущего» 20%: аз даромади умумии рӯз 20% ҷудо мешавад. Маблағ дар Яндекс Про худкор ҳисоб мешавад.": "For example “Для будущего” 20%: 20% of the day’s total income is set aside. The amount is calculated automatically in Yandex Pro."
 }

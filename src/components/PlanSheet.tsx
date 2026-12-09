@@ -29,12 +29,15 @@ export default function PlanSheet({ setState, plan, initialDate, onClose, onToas
   const [date, setDate] = useState(plan?.date ?? initialDate ?? today());
   const [time, setTime] = useState(plan?.time ?? '');
   const [amount, setAmount] = useState(plan?.amount ? String(plan.amount).replace('.', ',') : '');
+  const [byPct, setByPct] = useState(!!plan?.percent);
+  const [percent, setPercent] = useState(plan?.percent ? String(plan.percent).replace('.', ',') : '');
   const [note, setNote] = useState(plan?.note ?? '');
   const [remind, setRemind] = useState<number>(plan?.remind ?? 0);
   const [repeat, setRepeat] = useState<'' | 'day' | 'week' | 'month'>(plan?.repeat ?? '');
   const [picking, setPicking] = useState(false);
 
-  const amt = parseFloat(amount.replace(/\s/g, '').replace(',', '.')) || 0;
+  const amt = byPct ? 0 : parseFloat(amount.replace(/\s/g, '').replace(',', '.')) || 0;
+  const pct = byPct ? Math.min(100, parseFloat(percent.replace(',', '.')) || 0) : 0;
 
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -44,6 +47,7 @@ export default function PlanSheet({ setState, plan, initialDate, onClose, onToas
       id: plan?.id ?? uid(), title: t, date,
       ...(time ? { time } : {}),
       ...(amt > 0 ? { amount: amt } : {}),
+      ...(pct > 0 ? { percent: pct } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
       ...(time && remind !== 0 ? { remind } : {}),
       ...(repeat ? { repeat } : {}),
@@ -85,11 +89,23 @@ export default function PlanSheet({ setState, plan, initialDate, onClose, onToas
           <Field label="Соат (ихтиёрӣ)">
             <input type="time" value={time} onChange={e => setTime(e.target.value)} />
           </Field>
-          <Field label="Маблағ, смн (ихтиёрӣ)">
-            <input value={amount} inputMode="decimal" placeholder="0"
-              onChange={e => setAmount(e.target.value.replace(/[^\d.,\s]/g, ''))} />
-          </Field>
+          {byPct ? (
+            <Field label="Фоиз аз даромад, % (ихтиёрӣ)">
+              <input value={percent} inputMode="decimal" placeholder="20"
+                onChange={e => setPercent(e.target.value.replace(/[^\d.,]/g, ''))} />
+            </Field>
+          ) : (
+            <Field label="Маблағ, смн (ихтиёрӣ)">
+              <input value={amount} inputMode="decimal" placeholder="0"
+                onChange={e => setAmount(e.target.value.replace(/[^\d.,\s]/g, ''))} />
+            </Field>
+          )}
         </div>
+        <div className="plan-days">
+          <button type="button" className={!byPct ? 'qa on' : 'qa'} onClick={() => setByPct(false)}>Маблағи собит</button>
+          <button type="button" className={byPct ? 'qa on' : 'qa'} onClick={() => setByPct(true)}>% аз даромади рӯз</button>
+        </div>
+        {byPct && <p className="note">Масалан «Для будущего» 20%: аз даромади умумии рӯз 20% ҷудо мешавад. Маблағ дар Яндекс Про худкор ҳисоб мешавад.</p>}
         {time && <button type="button" className="plan-clear" onClick={() => setTime('')}>Вақтро тоза кардан</button>}
 
         {time ? (
