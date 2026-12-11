@@ -21,6 +21,7 @@ public class PlanReceiver extends BroadcastReceiver {
             WorkAlarms.schedule(ctx);
             return;
         }
+        if (intent.getLongExtra("id", 0) == 900_000_000L) WorkAlarms.normalize(ctx); // лимит расид: ба истироҳат мегузарем
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26) {

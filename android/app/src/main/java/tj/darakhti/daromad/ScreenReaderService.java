@@ -142,6 +142,8 @@ public class ScreenReaderService extends AccessibilityService {
         for (int i = 0; i < items.size() && sb.length() < 400; i++) sb.append(items.get(i).text).append(" | ");
         prefs.edit().putInt("dbg_items", items.size()).putString("dbg_texts", sb.toString()).apply();
 
+        WorkAlarms.normalize(this);
+        syncRemaining(items);
         detectPage(items);
         parseWithdraw(items);
         parseSummary(items);
@@ -212,23 +214,83 @@ public class ScreenReaderService extends AccessibilityService {
     private void detectPage(List<Item> items) {
         String[] tabs = { "заказы", "предзаказы", "деньги", "чаты", "профиль" };
         String selected = null;
+        boolean hasNav = false;
         for (Item it : items) {
             String t = it.text.toLowerCase(java.util.Locale.ROOT);
-            for (String tab : tabs) if (t.equals(tab) && it.sel) selected = tab;
+            for (String tab : tabs) if (t.equals(tab)) { hasNav = true; if (it.sel) selected = tab; }
+        }
+        boolean other = false;
+        for (Item it : items) {
+            if (has(it, "вывод средств") || has(it, "сумма вывода") || has(it, "история заказов") || has(it, "средний доход") || has(it, "мой транспорт")
+                || has(it, "тарифы и опции") || has(it, "есть проблемы") || has(it, "осталось времени")
+                || has(it, "подтвердите тип") || it.text.equalsIgnoreCase("Водитель такси")) { other = true; break; }
         }
         boolean main;
-        if (selected != null) main = selected.equals("заказы");
+        if (other) main = false;
+        else if (selected != null) main = selected.equals("заказы");
+        else if (hasNav) main = true;
         else {
-            boolean other = false;
+            // Бе навбари поёнӣ: саҳифаи асосӣ танҳо вақте, ки панели фармоиш намоён бошад (харита бо фармоиши фаъол)
+            main = false;
             for (Item it : items) {
-                if (has(it, "вывод средств") || has(it, "сумма вывода") || has(it, "история заказов") || has(it, "средний доход") || has(it, "мой транспорт") || has(it, "тарифы и опции") || it.text.equalsIgnoreCase("Водитель такси")) { other = true; break; }
+                if (has(it, "завершить") || has(it, "начать поездку") || has(it, "оплата картой") || has(it, "оплата наличными")
+                    || has(it, "стоимость поездки") || has(it, "на месте") || it.text.equalsIgnoreCase("Ожидание") || it.text.equalsIgnoreCase("Звонок")) { main = true; break; }
             }
-            main = !other;
         }
         if (prefs.getBoolean("yp_main", true) != main) prefs.edit().putBoolean("yp_main", main).apply();
     }
 
 
+    private static final Pattern YA_TIME = Pattern.compile("^\\s*(?:(\\d+)\\s*(?:ч|час\\p{L}*))?\\s*(?:(\\d+)\\s*(?:м|мин\\p{L}*))?\\s*$");
+
+    /** «1ч 21м» → миллисония; агар шакл дигар бошад — -1. */
+    private static long yaTime(String t) {
+        Matcher m = YA_TIME.matcher(t.replace('\u00a0', ' ').replace('\u202f', ' ').toLowerCase(java.util.Locale.ROOT));
+        if (!m.matches() || (m.group(1) == null && m.group(2) == null)) return -1;
+        long h = m.group(1) == null ? 0 : Long.parseLong(m.group(1));
+        long mi = m.group(2) == null ? 0 : Long.parseLong(m.group(2));
+        return (h * 60 + mi) * 60000L;
+    }
+
+    /**
+     * «Пора отдохнуть» / «Есть проблемы с заказами» → «Осталось времени 1ч 54м»: вақти боқимондаи худи Яндекс.
+     * Вақти кори мо ба он мувофиқ мешавад (кори ҷамъшуда = лимит − боқимонда).
+     */
+    private void syncRemaining(List<Item> items) {
+        int idx = -1;
+        boolean rest = false;
+        for (int i = 0; i < items.size(); i++) {
+            if (has(items.get(i), "осталось времени")) idx = i;
+            if (has(items.get(i), "отдохнуть")) rest = true;
+        }
+        if (idx < 0 || !rest) return;
+        Item base = items.get(idx);
+        long rem = -1;
+        String txt = "";
+        for (Item it : items) {
+            if (it == base) continue;
+            long t = yaTime(it.text);
+            if (t >= 0 && Math.abs(it.r.centerY() - base.r.centerY()) < 90 && it.r.left > base.r.left) { rem = t; txt = it.text; break; }
+        }
+        if (rem < 0) {
+            for (int i = idx + 1; i <= Math.min(items.size() - 1, idx + 3); i++) {
+                long t = yaTime(items.get(i).text);
+                if (t >= 0) { rem = t; txt = items.get(i).text; break; }
+            }
+        }
+        if (rem < 0) return;
+        long now = System.currentTimeMillis();
+        long limit = (long) (num(prefs.getString("wk_limit_h", "12")) * 3600_000L);
+        if (limit <= 0) limit = 12 * 3600_000L;
+        long worked = Math.max(0, limit - rem);
+        String st = prefs.getString("wk_state", "");
+        SharedPreferences.Editor e = prefs.edit().putLong("wk_worked", worked).putString("wk_ya_left", txt).putLong("wk_sync", now);
+        // Яндекс вақти боқимондаро нишон медиҳад → шумо дар линия ҳастед: ҳисоб аз ҳоло ба ҳисоби Яндекс идома мекунад
+        e.putString("wk_state", "on").putLong("wk_since", now);
+        if (!"on".equals(st)) e.putLong("wk_worked", worked);
+        e.apply();
+        WorkAlarms.schedule(this);
+    }
 
     private static final Pattern ORDERS = Pattern.compile("^(\\d+)\\s+заказ\\p{L}*$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
@@ -488,6 +550,7 @@ public class ScreenReaderService extends AccessibilityService {
         public void run() {
             if (card == null) return;
             if (!prefs.getString("cur_pkg", target()).equals(target())) { hideCard(); return; }
+            WorkAlarms.normalize(ScreenReaderService.this);
             refreshCard();
             handler.postDelayed(this, 1000);
         }
